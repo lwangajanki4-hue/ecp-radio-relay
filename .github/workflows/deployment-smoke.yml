@@ -1,0 +1,66 @@
+name: Deployment smoke check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify public deployments
+        run: |
+          node <<'NODE'
+          const dns = require('node:dns/promises');
+
+          const targets = [
+            {
+              name: 'GitHub Pages',
+              url: 'https://lwangajanki4-hue.github.io/ecp-radio-relay/'
+            },
+            {
+              name: 'Render relay',
+              url: 'https://ecp-radio-relay.onrender.com/health',
+              expectedBody: 'ok'
+            }
+          ];
+
+          async function check(target) {
+            const hostname = new URL(target.url).hostname;
+            console.log(`Checking ${target.name} (${hostname})`);
+
+            const addresses = await dns.lookup(hostname, { all: true });
+            console.log(`DNS: ${addresses.map(({ address }) => address).join(', ')}`);
+
+            const response = await fetch(target.url, {
+              signal: AbortSignal.timeout(30000),
+              redirect: 'follow'
+            });
+            const body = await response.text();
+            console.log(`HTTP: ${response.status}`);
+
+            if (!response.ok) {
+              throw new Error(`${target.name} returned HTTP ${response.status}`);
+            }
+            if (target.expectedBody && body.trim() !== target.expectedBody) {
+              throw new Error(
+                `${target.name} returned "${body.trim()}", expected "${target.expectedBody}"`
+              );
+            }
+          }
+
+          (async () => {
+            let failed = false;
+            for (const target of targets) {
+              try {
+                await check(target);
+              } catch (error) {
+                failed = true;
+                console.error(`${target.name} failed: ${error.message}`);
+              }
+            }
+            if (failed) process.exitCode = 1;
+          })();
+          NODE

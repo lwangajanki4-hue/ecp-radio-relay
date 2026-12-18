@@ -49,7 +49,7 @@ function createServer(config) {
   const httpServer = http.createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      res.end('ok');
+      res.end(config ? 'ok' : 'not_configured');
       return;
     }
     res.writeHead(404);
@@ -59,6 +59,11 @@ function createServer(config) {
   const wss = new WebSocket.Server({ noServer: true, maxPayload: 1024 * 1024 });
 
   wss.on('connection', (ws) => {
+    if (!config) {
+      ws.close(1011, 'Relay is not configured');
+      return;
+    }
+
     const tcpClient = new net.Socket();
     let tcpConnected = false;
     let closed = false;
@@ -176,7 +181,13 @@ function createServer(config) {
 }
 
 function start() {
-  const config = readConfig();
+  let config;
+  try {
+    config = readConfig();
+  } catch (error) {
+    console.error(error.message);
+    console.error('Relay is starting without configuration; /health will report not_configured');
+  }
   const { httpServer } = createServer(config);
 
   httpServer.listen(config.port, () => {
@@ -191,12 +202,7 @@ function start() {
 }
 
 if (require.main === module) {
-  try {
-    start();
-  } catch (error) {
-    console.error(error.message);
-    process.exit(1);
-  }
+  start();
 }
 
 module.exports = { createServer, readConfig };

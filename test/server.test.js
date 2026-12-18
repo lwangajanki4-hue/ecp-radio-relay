@@ -96,3 +96,23 @@ test('relay rejects an invalid token before connecting to Icecast', async (t) =>
   const [code] = await new Promise((resolve) => ws.once('close', (...args) => resolve(args)));
   assert.equal(code, 1008);
 });
+
+test('relay stays up and reports health before configuration', async (t) => {
+  const relay = createServer(null);
+
+  await new Promise((resolve) => relay.httpServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => relay.httpServer.close());
+  t.after(() => relay.wss.close());
+
+  const response = await fetch(`http://127.0.0.1:${relay.httpServer.address().port}/health`);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'not_configured');
+
+  const ws = new WebSocket(`ws://127.0.0.1:${relay.httpServer.address().port}`);
+  const [code] = await new Promise((resolve) => {
+    ws.once('open', () => {
+      ws.once('close', (...args) => resolve(args));
+    });
+  });
+  assert.equal(code, 1011);
+});

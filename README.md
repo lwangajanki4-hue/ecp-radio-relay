@@ -17,7 +17,8 @@ RELAY_TOKEN=choose-a-long-random-token \
 npm start
 ```
 
-Connect a WebSocket client to `ws://localhost:8080`. Before sending audio, send a text message containing `{"type":"auth","token":"your-relay-token"}`. After authentication, send binary audio frames. HTTP `GET /health` returns `200 ok`.
+Connect a WebSocket client to `ws://localhost:8080`. Before sending audio, send a text message containing `{"type":"auth","token":"your-relay-token"}`. After authentication, send binary audio frames. HTTP `GET /health` returns `200 ok` when relay settings are configured and `200 not_configured`
+before deployment secrets are added.
 
 ## Configuration
 

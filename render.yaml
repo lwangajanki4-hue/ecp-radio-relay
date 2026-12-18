@@ -10,11 +10,11 @@ services:
     healthCheckPath: /health
     envVars:
       - key: ICECAST_HOST
-        sync: false
+        value: "link.zeno.fm"
       - key: ICECAST_PORT
-        value: "8000"
+        value: "80"
       - key: ICECAST_MOUNT
-        sync: false
+        value: "/vqt37kxkmuiuv"
       - key: ICECAST_PASSWORD
         sync: false
       - key: RELAY_TOKEN

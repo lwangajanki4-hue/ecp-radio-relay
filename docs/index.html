@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="ECP Radio Relay - a WebSocket to Icecast audio relay.">
+    <title>ECP Radio Relay</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <nav class="nav" aria-label="Primary navigation">
+        <a class="brand" href="./" aria-label="ECP Radio Relay home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>ECP Radio Relay</span>
+        </a>
+        <a class="nav-link" href="https://github.com/lwangajanki4-hue/ecp-radio-relay">GitHub</a>
+      </nav>
+
+      <section class="hero">
+        <p class="eyebrow">Live audio bridge</p>
+        <h1>Stream from the browser to Icecast.</h1>
+        <p class="hero-copy">
+          A lightweight WebSocket relay that forwards binary audio frames to an Icecast source mount.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="./#quick-start">Get started</a>
+          <a class="button secondary" href="https://github.com/lwangajanki4-hue/ecp-radio-relay">View source</a>
+        </div>
+      </section>
+
+      <section class="status-panel" aria-label="Project status">
+        <div>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Relay software</span>
+        </div>
+        <strong>Ready to deploy</strong>
+      </section>
+
+      <section class="features" aria-label="Features">
+        <article>
+          <span class="feature-number">01</span>
+          <h2>WebSocket input</h2>
+          <p>Accepts binary audio frames from browser or native WebSocket clients.</p>
+        </article>
+        <article>
+          <span class="feature-number">02</span>
+          <h2>Icecast output</h2>
+          <p>Opens an authenticated source connection and forwards audio directly.</p>
+        </article>
+        <article>
+          <span class="feature-number">03</span>
+          <h2>Health endpoint</h2>
+          <p>Exposes a simple HTTP health response for monitoring and deployments.</p>
+        </article>
+      </section>
+
+      <section class="quick-start" id="quick-start">
+        <div>
+          <p class="eyebrow">Quick start</p>
+          <h2>Configure once. Start streaming.</h2>
+        </div>
+        <pre><code>ICECAST_HOST=radio.example.com \
+ICECAST_PORT=8000 \
+ICECAST_MOUNT=/live \
+ICECAST_PASSWORD=secret \
+npm start</code></pre>
+      </section>
+    </main>
+
+    <footer>
+      <p>Built for live radio streaming.</p>
+      <a href="https://github.com/lwangajanki4-hue/ecp-radio-relay">lwangajanki4-hue/ecp-radio-relay</a>
+    </footer>
+  </body>
+</html>

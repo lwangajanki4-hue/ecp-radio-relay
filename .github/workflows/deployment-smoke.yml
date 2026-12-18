@@ -22,7 +22,7 @@ jobs:
             },
             {
               name: 'Render relay',
-              url: 'https://ecp-radio-relay.onrender.com/health',
+              url: 'https://ecp-radio-relay-2.onrender.com/health',
               expectedBody: 'ok'
             }
           ];

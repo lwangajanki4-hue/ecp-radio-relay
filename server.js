@@ -1,11 +1,13 @@
 const http = require('http');
+const crypto = require('crypto');
 const net = require('net');
 const WebSocket = require('ws');
 
 const requiredConfig = [
   'ICECAST_HOST',
   'ICECAST_MOUNT',
-  'ICECAST_PASSWORD'
+  'ICECAST_PASSWORD',
+  'RELAY_TOKEN'
 ];
 
 function readConfig(env = process.env) {
@@ -31,8 +33,16 @@ function readConfig(env = process.env) {
     icecastPort,
     icecastMount: env.ICECAST_MOUNT,
     icecastPassword: env.ICECAST_PASSWORD,
-    icecastName: env.ICECAST_NAME || 'ECP Radio Live'
+    icecastName: env.ICECAST_NAME || 'ECP Radio Live',
+    relayToken: env.RELAY_TOKEN
   };
+}
+
+function tokensMatch(left, right) {
+  const leftBuffer = Buffer.from(left);
+  const rightBuffer = Buffer.from(right);
+  return leftBuffer.length === rightBuffer.length &&
+    crypto.timingSafeEqual(leftBuffer, rightBuffer);
 }
 
 function createServer(config) {
@@ -46,16 +56,25 @@ function createServer(config) {
     res.end();
   });
 
-  const wss = new WebSocket.Server({ noServer: true });
+  const wss = new WebSocket.Server({ noServer: true, maxPayload: 1024 * 1024 });
 
   wss.on('connection', (ws) => {
     const tcpClient = new net.Socket();
     let tcpConnected = false;
     let closed = false;
+    let authenticated = false;
+    let pendingAudio = [];
+    let pendingAudioBytes = 0;
+    const maxPendingAudioBytes = 1024 * 1024;
+
+    const authTimer = setTimeout(() => {
+      if (!authenticated) ws.close(1008, 'Authentication required');
+    }, 10000);
 
     const closeRelay = () => {
       if (closed) return;
       closed = true;
+      clearTimeout(authTimer);
       if (tcpClient.writable) {
         tcpClient.end();
       } else {
@@ -78,6 +97,11 @@ function createServer(config) {
         ''
       ].join('\r\n');
       tcpClient.write(headers);
+      for (const chunk of pendingAudio) {
+        tcpClient.write(chunk);
+      }
+      pendingAudio = [];
+      pendingAudioBytes = 0;
     });
 
     tcpClient.on('error', (error) => {
@@ -97,16 +121,49 @@ function createServer(config) {
     ws.once('error', closeRelay);
 
     ws.on('message', (data, isBinary) => {
+      if (!authenticated) {
+        if (isBinary) {
+          ws.close(1008, 'Authenticate before sending audio');
+          return;
+        }
+
+        let message;
+        try {
+          message = JSON.parse(data.toString());
+        } catch {
+          ws.close(1008, 'Invalid authentication message');
+          return;
+        }
+
+        if (!message ||
+            typeof message !== 'object' ||
+            message.type !== 'auth' ||
+            typeof message.token !== 'string' ||
+            !tokensMatch(message.token, config.relayToken)) {
+          ws.close(1008, 'Authentication failed');
+          return;
+        }
+
+        authenticated = true;
+        clearTimeout(authTimer);
+        tcpClient.connect(config.icecastPort, config.icecastHost);
+        return;
+      }
+
       if (!isBinary) {
         ws.close(1003, 'Binary audio frames required');
         return;
       }
+      const chunk = Buffer.from(data);
       if (tcpConnected && tcpClient.writable) {
-        tcpClient.write(Buffer.from(data));
+        tcpClient.write(chunk);
+      } else if (pendingAudioBytes + chunk.length <= maxPendingAudioBytes) {
+        pendingAudio.push(chunk);
+        pendingAudioBytes += chunk.length;
+      } else {
+        ws.close(1013, 'Icecast connection is not ready');
       }
     });
-
-    tcpClient.connect(config.icecastPort, config.icecastHost);
   });
 
   httpServer.on('upgrade', (req, socket, head) => {

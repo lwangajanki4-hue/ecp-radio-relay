@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ecp-radio-relay
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: ICECAST_HOST
+        sync: false
+      - key: ICECAST_PORT
+        value: "8000"
+      - key: ICECAST_MOUNT
+        sync: false
+      - key: ICECAST_PASSWORD
+        sync: false
+      - key: RELAY_TOKEN
+        sync: false

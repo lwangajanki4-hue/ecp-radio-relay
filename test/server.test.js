@@ -10,6 +10,14 @@ test('readConfig validates required settings', () => {
     () => readConfig({}),
     /Missing required environment variable: ICECAST_HOST/
   );
+  assert.throws(
+    () => readConfig({
+      ICECAST_HOST: 'localhost',
+      ICECAST_MOUNT: '/live',
+      ICECAST_PASSWORD: 'password'
+    }),
+    /Missing required environment variable: RELAY_TOKEN/
+  );
 });
 
 test('relay forwards binary audio to Icecast', async (t) => {
@@ -36,7 +44,8 @@ test('relay forwards binary audio to Icecast', async (t) => {
     icecastPort,
     icecastMount: '/live',
     icecastPassword: 'test-password',
-    icecastName: 'Test Radio'
+    icecastName: 'Test Radio',
+    relayToken: 'relay-secret'
   });
 
   await new Promise((resolve) => relay.httpServer.listen(0, '127.0.0.1', resolve));
@@ -51,6 +60,7 @@ test('relay forwards binary audio to Icecast', async (t) => {
     ws.once('error', reject);
   });
 
+  ws.send(JSON.stringify({ type: 'auth', token: 'relay-secret' }));
   ws.send(Buffer.from([1, 2, 3, 4]));
   await new Promise((resolve) => setTimeout(resolve, 50));
   ws.close();
@@ -60,4 +70,29 @@ test('relay forwards binary audio to Icecast', async (t) => {
   assert.match(requestText, /Authorization: Basic /);
   assert.match(requestText, /Ice-Name: Test Radio/);
   assert.deepEqual(receivedAudio, Buffer.from([1, 2, 3, 4]));
+});
+
+test('relay rejects an invalid token before connecting to Icecast', async (t) => {
+  const relay = createServer({
+    port: 0,
+    icecastHost: '127.0.0.1',
+    icecastPort: 1,
+    icecastMount: '/live',
+    icecastPassword: 'test-password',
+    relayToken: 'correct-token'
+  });
+
+  await new Promise((resolve) => relay.httpServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => relay.httpServer.close());
+  t.after(() => relay.wss.close());
+
+  const ws = new WebSocket(`ws://127.0.0.1:${relay.httpServer.address().port}`);
+  await new Promise((resolve, reject) => {
+    ws.once('open', resolve);
+    ws.once('error', reject);
+  });
+
+  ws.send(JSON.stringify({ type: 'auth', token: 'wrong-token' }));
+  const [code] = await new Promise((resolve) => ws.once('close', (...args) => resolve(args)));
+  assert.equal(code, 1008);
 });

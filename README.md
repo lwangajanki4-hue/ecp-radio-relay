@@ -1,57 +1,36 @@
 # ecp-radio-relay
-ecp-radio-relay
-package.json
-{
-  "name": "websocket-icecast-relay",
-  "version": "1.0.0",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "ws": "^8.16.0"
-  }
-}
-server.js
-const WebSocket = require('ws');
-const net = require('net');
 
-const PORT = process.env.PORT || 8080;
-const ICECAST_HOST = process.env.ICECAST_HOST;
-const ICECAST_PORT = process.env.ICECAST_PORT || 80;
-const ICECAST_MOUNT = process.env.ICECAST_MOUNT;
-const ICECAST_PASSWORD = process.env.ICECAST_PASSWORD;
+A small Node.js relay that accepts binary audio frames over WebSocket and forwards them to an Icecast mount.
 
-const wss = new WebSocket.Server({ port: PORT });
+## Run locally
 
-wss.on('connection', (ws) => {
-  const tcpClient = new net.Socket();
-  const auth = Buffer.from(`source:${ICECAST_PASSWORD}`).toString('base64');
+Requires Node.js 18 or newer.
 
-  tcpClient.connect(ICECAST_PORT, ICECAST_HOST, () => {
-    const headers = [
-      `PUT ${ICECAST_MOUNT} HTTP/1.1`,
-      `Host: ${ICECAST_HOST}`,
-      `Authorization: Basic ${auth}`,
-      `Content-Type: audio/mpeg`,
-      `Ice-Public: 1`,
-      `Ice-Name: ECP Radio Live`,
-      `Transfer-Encoding: chunked`,
-      '\r\n'
-    ].join('\r\n');
-    tcpClient.write(headers);
-  });
+```sh
+npm install
+PORT=8080 \
+ICECAST_HOST=radio.example.com \
+ICECAST_PORT=8000 \
+ICECAST_MOUNT=/live \
+ICECAST_PASSWORD=secret \
+npm start
+```
 
-  ws.on('message', (data) => {
-    if (tcpClient.writable) {
-      const chunk = Buffer.from(data);
-      const sizeHex = chunk.length.toString(16);
-      tcpClient.write(`${sizeHex}\r\n`);
-      tcpClient.write(chunk);
-      tcpClient.write('\r\n');
-    }
-  });
+Connect a WebSocket client to `ws://localhost:8080`. Messages must contain binary audio data. HTTP `GET /health` returns `200 ok`.
 
-  ws.on('close', () => tcpClient.destroy());
-  tcpClient.on('error', () => ws.close());
-});
+## Configuration
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `PORT` | No | `8080` | WebSocket and HTTP server port |
+| `ICECAST_HOST` | Yes | - | Icecast server hostname |
+| `ICECAST_PORT` | No | `80` | Icecast server port |
+| `ICECAST_MOUNT` | Yes | - | Source mount, including the leading slash |
+| `ICECAST_PASSWORD` | Yes | - | Icecast source password |
+| `ICECAST_NAME` | No | `ECP Radio Live` | Stream name sent to Icecast |
+
+## Test
+
+```sh
+npm test
+```
